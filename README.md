@@ -1,202 +1,205 @@
-# GHL Agency MCP Server
+# Unified GoHighLevel MCP Server
 
-An efficient GoHighLevel MCP server designed for agency management with 34 essential tools. Built with performance in mind - uses only ~8,000 tokens vs 350,000+ tokens of the full server.
+## 1. Overview
 
-## Features
+This project is a powerful, unified, and scalable GoHighLevel (GHL) MCP Server designed to consolidate the best features from various community projects into a single, well-architected solution.
 
-- **34 Essential Tools** - Focused on agency provider management
-- **Efficient Context Usage** - Lazy loading keeps token usage minimal
-- **Safe Mode** - Optional confirmation for destructive operations
-- **Clean Architecture** - Modular design following best practices
-- **Comprehensive READ** - Full visibility into GoHighLevel data
-- **Targeted WRITE** - Focus on contacts, tags, workflows, and campaigns
+### Key Architectural Features:
 
-## Quick Start
+*   **Modular & Scalable:** Each category of tools (e.g., Contacts, Conversations) is isolated in its own module, making the system easy to maintain and extend.
+*   **Category-Based Endpoints:** To optimize for AI agents, tools are accessible via category-specific URLs (e.g., `/mcp/contacts`). This reduces the "context noise" for the AI, allowing it to focus on a specific task. A global `/mcp/all` endpoint is also available.
+*   **Centralized Tool Management:** A `ToolManager` dynamically loads all available tool categories, making registration of new tools seamless.
+*   **Modern & Robust Core:** Built with Express.js and the latest `@modelcontextprotocol/sdk`, using the recommended `StreamableHTTPServerTransport` for maximum compatibility and performance.
+*   **Deployment-Ready:** Pre-configured for easy deployment on Railway.app.
 
-### 1. Clone and Install
+---
 
-```bash
-cd "/Users/robbyhiggins/Documents/MCP Servers/ghl-agency-mcp"
-npm install
-```
+## 2. Local Development Setup
 
-### 2. Configure Environment
+### Prerequisites
 
-Copy `.env.example` to `.env` and add your credentials:
+*   Node.js >= 18.0.0
+*   A GoHighLevel account
 
-```bash
-cp .env.example .env
-```
+### Steps:
 
-Edit `.env` with your GoHighLevel credentials:
-```env
-GHL_API_KEY=your_private_integration_api_key
-GHL_LOCATION_ID=your_location_id
+1.  **Clone the repository:**
+    ```bash
+    git clone <your-repo-url>
+    cd unified-ghl-mcp-server
+    ```
 
-# Optional
-SAFE_MODE=true  # Adds confirmation prompts
-DEBUG=true      # Enable debug logging
-```
+2.  **Install dependencies:**
+    ```bash
+    npm install
+    ```
 
-### 3. Build the Server
+3.  **Create an environment file:**
+    Copy the example file:
+    ```bash
+    cp .env.example .env
+    ```
+    Now, edit the `.env` file and add your GoHighLevel credentials:
+    ```env
+    # Required: Get this from Settings > Private Integrations in your GHL account
+    GHL_API_KEY="your_private_integration_api_key"
+    GHL_LOCATION_ID="your_ghl_location_id"
 
-```bash
-npm run build
-```
+    # Optional
+    PORT=8000
+    GHL_BASE_URL="https://services.leadconnectorhq.com"
+    ```
 
-### 4. Configure Claude Desktop
+4.  **Build and run the server:**
+    For development with auto-reloading:
+    ```bash
+    npm run dev
+    ```
+    To run the production build:
+    ```bash
+    npm run build
+    npm start
+    ```
+    The server will be running on `http://localhost:8000`.
 
-Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_desktop_config.json`):
+---
 
-```json
-{
-  "mcpServers": {
-    "ghl-agency": {
-      "command": "node",
-      "args": ["/Users/robbyhiggins/Documents/MCP Servers/ghl-agency-mcp/dist/index.js"],
-      "env": {
-        "GHL_API_KEY": "your_private_integration_api_key",
-        "GHL_LOCATION_ID": "your_location_id",
-        "SAFE_MODE": "true"
-      }
-    }
-  }
+## 3. Deployment to Railway
+
+This project is pre-configured for one-click deployment on Railway.
+
+### Steps:
+
+1.  **Create a new Railway project:**
+    *   Go to your Railway dashboard and click "New Project".
+    *   Select "Deploy from a GitHub repo" and choose this repository.
+
+2.  **Add Environment Variables:**
+    *   In your new project's dashboard, go to the "Variables" tab.
+    *   Add the following variables with your GHL credentials:
+        *   `GHL_API_KEY`: Your Private Integration API Key.
+        *   `GHL_LOCATION_ID`: Your GoHighLevel Location ID.
+    *   Railway will automatically use the `PORT` variable it provides, so you don't need to set it manually.
+
+3.  **Deploy:**
+    *   Railway will automatically detect the `railway.json` file and the `start` script in `package.json`.
+    *   It will build the project and deploy it. Once the deployment is complete, you will get a public URL for your server.
+
+---
+
+## 4. Developer Guide: Adding a New Tool Category
+
+Our architecture makes it simple to add new categories of tools. Let's say you want to add a "Calendars" category. Here’s how you do it:
+
+### Step 1: Create the Types File
+
+Create a new file at `src/types/calendars.ts`. In this file, you'll define all the TypeScript interfaces for the parameters and return types of your new tools.
+
+```typescript
+// src/types/calendars.ts
+
+// Interface for the parameters of a tool
+export interface MCPGetCalendarsParams {
+  locationId: string;
+}
+
+// Interface for the GHL API response
+export interface GHLCalendar {
+  id: string;
+  name: string;
+  // ... other properties
 }
 ```
 
-### 5. Restart Claude Desktop
+### Step 2: Create the Tool Class File
 
-Quit and restart Claude Desktop. Look for the 🔨 tools icon to confirm connection.
+Create a new file at `src/tools/calendars.ts`. This class will define the tools and contain the logic to execute them.
 
-## Available Tools
+```typescript
+// src/tools/calendars.ts
 
-### Discovery Tools (5)
-- `get_location` - View account structure
-- `get_location_custom_fields` - See custom data fields
-- `get_location_templates` - View email/SMS templates
-- `ghl_get_workflows` - List all workflows
-- `get_email_campaigns` - View email campaigns
+import { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { GHLApiClient } from '../ghl-client/api-client.js';
+import { MCPGetCalendarsParams } from '../types/calendars.js';
 
-### Contact Management (11)
-- `search_contacts` - Find contacts
-- `get_contact` - View contact details
-- `create_contact` - Add new contact
-- `update_contact` - Edit contact
-- `add_contact_tags` - Add tags to contact ⭐
-- `remove_contact_tags` - Remove tags
-- `bulk_update_contact_tags` - Update multiple contacts ⭐
-- `get_contact_notes` - View notes
-- `create_contact_note` - Add notes
-- `get_contact_tasks` - View tasks
-- `get_duplicate_contact` - Check for duplicates
+export class CalendarTools {
+    constructor(private ghlClient: GHLApiClient) {}
 
-### Tag Management (3)
-- `get_location_tags` - View all tags
-- `get_location_tag` - View specific tag
-- `create_location_tag` - Create new tag
+    // 1. Define your tools
+    getToolDefinitions(): Tool[] {
+        return [
+            {
+                name: 'get_calendars',
+                description: 'Retrieves all calendars for a location.',
+                inputSchema: {
+                    type: 'object',
+                    properties: { /* ... define params ... */ },
+                }
+            },
+            // ... other calendar-related tools
+        ];
+    }
 
-### Custom Fields (3)
-- `create_location_custom_field` - Add custom field
-- `update_location_custom_field` - Edit custom field
-- `get_location_custom_field` - View custom field
+    // 2. Implement the execution logic
+    async executeTool(toolName: string, params: any): Promise<any> {
+        switch (toolName) {
+            case 'get_calendars':
+                // Use the shared GHL API client to make the request
+                return await this.ghlClient.makeRequest('GET', '/calendars', {}, params);
 
-### Campaigns & Workflows (7)
-- `add_contact_to_campaign` - Start email sequence ⭐
-- `remove_contact_from_campaign` - Stop sequence
-- `remove_contact_from_all_campaigns` - Emergency stop
-- `add_contact_to_workflow` - Trigger automation ⭐
-- `remove_contact_from_workflow` - Stop automation
-- `get_email_templates` - View templates
-- `create_email_template` - Save template
+            // ... other cases
 
-### Communication (4)
-- `search_conversations` - View conversations
-- `get_conversation` - Read conversation
-- `send_sms` - Send text message
-- `send_email` - Send email
-
-### Analytics (2)
-- `search_opportunities` - View opportunities
-- `get_pipelines` - View sales pipelines
-
-## Usage Examples
-
-### Finding and Tagging Agency Providers
-
-```
-"Search for all contacts tagged as 'agency-provider'"
-"Add the tag 'webinar-attendee' to contacts who opened our last email"
-"Show me all contacts in California"
+            default:
+                throw new Error(`Unknown calendar tool: ${toolName}`);
+        }
+    }
+}
 ```
 
-### Campaign Management
+### Step 3: Register the New Category in ToolManager
 
-```
-"List all active email campaigns"
-"Add John Doe to the 'Welcome Series' campaign"
-"Create an email template for our monthly newsletter"
-```
+The final step is to make the server aware of your new category. Open `src/core/tool-manager.ts` and simply import and instantiate your new class in the `loadTools` method.
 
-### Workflow Automation
+```typescript
+// src/core/tool-manager.ts
 
-```
-"Show me all available workflows"
-"Add these 5 contacts to the 'New Provider Onboarding' workflow"
-"Remove contact from all active workflows"
-```
+import { GHLApiClient } from '../ghl-client/api-client.js';
+import { ContactTools } from '../tools/contacts.js';
+import { ConversationTools } from '../tools/conversations.js';
+import { CalendarTools } from '../tools/calendars.js'; // 1. Import your new class
+import { Tool } from '@modelcontextprotocol/sdk/types.js';
 
-## Safe Mode
+export class ToolManager {
+  // ... (constructor and other methods)
 
-When `SAFE_MODE=true`, the server will:
-- Log destructive operations without executing them
-- Require confirmation for sends (SMS/email)
-- Show what would happen before making changes
+  public async loadTools(): Promise<void> {
+    console.log('[ToolManager] Dynamically loading tool categories...');
 
-## Architecture
+    // ... (existing categories)
 
-This server uses efficient patterns:
-- **Lazy Loading** - Tools load on-demand, not upfront
-- **Minimal Descriptions** - 5-10 word tool descriptions
-- **Modular Design** - Clean separation of concerns
-- **Smart Context** - ~8K tokens vs 350K+ for full server
+    // 2. Load CalendarTools
+    const calendarsCategory = new CalendarTools(this.apiClient);
+    this.toolCategories.set('calendars', calendarsCategory);
 
-## Troubleshooting
+    this.compileTools();
+    console.log('[ToolManager] All tool categories loaded.');
+  }
 
-### Server won't start
-- Check your API credentials in `.env`
-- Ensure you're using a Private Integration API key
-- Verify your Location ID is correct
-
-### Tools not showing in Claude
-- Restart Claude Desktop completely
-- Check for syntax errors: `npm run build`
-- Look for the 🔨 icon in Claude Desktop
-
-### API errors
-- Enable debug mode: `DEBUG=true`
-- Check API key has required scopes
-- Verify you're not hitting rate limits
-
-## Development
-
-```bash
-# Watch mode for development
-npm run dev
-
-# Clean and rebuild
-npm run clean && npm run build
-
-# Check logs (debug mode)
-DEBUG=true npm start
+  // ... (rest of the file)
+}
 ```
 
-## Support
+That's it! The server will now automatically expose your new tools under the `/mcp/calendars` endpoint and include them in the global `/mcp/all` endpoint.
 
-This server is designed for agency management workflows. For issues or questions:
-1. Check debug logs with `DEBUG=true`
-2. Verify API credentials and scopes
-3. Ensure you're using the latest version
+---
 
-## License
+## 5. API Endpoints
 
-MIT
+The server exposes the following endpoints:
+
+*   `/health`: A health check endpoint that returns the server status and a list of loaded tool categories.
+*   `/mcp/all`: The main MCP endpoint that provides access to **all** available tools from all categories.
+*   `/mcp/{category}`: A category-specific endpoint that provides access only to the tools within that category. Examples:
+    *   `/mcp/contacts`
+    *   `/mcp/conversations`
+    *   *(New categories you add will automatically have their own endpoint here)*
